@@ -34,42 +34,32 @@
                     <div class="mfvm-diff-container">
                         <table class="mfvm-diff-table">
                             <tr>
-                                <th class="diff-marker-th"></th>
                                 <th>V${it.fromVersion} (旧)</th>
-                                <th class="diff-marker-th"></th>
                                 <th>V${it.toVersion} (新)</th>
                             </tr>
                             <j:forEach var="line" items="${it.sideBySideLines}">
                                 <j:choose>
                                     <j:when test="${line.added}">
                                         <tr class="diff-row">
-                                            <td class="diff-marker empty-cell"></td>
                                             <td class="diff-content empty-cell"></td>
-                                            <td class="diff-marker added-cell">+</td>
-                                            <td class="diff-content added-cell">${line.newLine}</td>
+                                            <td class="diff-content added-cell" title="Added">${line.newLine}</td>
                                         </tr>
                                     </j:when>
                                     <j:when test="${line.removed}">
                                         <tr class="diff-row">
-                                            <td class="diff-marker removed-cell">-</td>
-                                            <td class="diff-content removed-cell">${line.oldLine}</td>
-                                            <td class="diff-marker empty-cell"></td>
+                                            <td class="diff-content removed-cell" title="Removed">${line.oldLine}</td>
                                             <td class="diff-content empty-cell"></td>
                                         </tr>
                                     </j:when>
                                     <j:when test="${line.modified}">
                                         <tr class="diff-row">
-                                            <td class="diff-marker modified-old">~</td>
-                                            <td class="diff-content modified-old">${line.oldLine}</td>
-                                            <td class="diff-marker modified-new">~</td>
-                                            <td class="diff-content modified-new">${line.newLine}</td>
+                                            <td class="diff-content modified-old" title="Modified (old)">${line.oldLine}</td>
+                                            <td class="diff-content modified-new" title="Modified (new)">${line.newLine}</td>
                                         </tr>
                                     </j:when>
                                     <j:otherwise>
                                         <tr class="diff-row">
-                                            <td class="diff-marker"></td>
                                             <td class="diff-content">${line.oldLine}</td>
-                                            <td class="diff-marker"></td>
                                             <td class="diff-content">${line.newLine}</td>
                                         </tr>
                                     </j:otherwise>
