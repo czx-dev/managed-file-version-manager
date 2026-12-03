@@ -15,6 +15,7 @@
 - 查看任意托管文件的**完整历史记录**
 - 对**任意两个版本进行对比**（左右并排显示）
 - **查看**任意历史版本的原始内容
+- 把托管文件（当前内容或任意历史版本）**复制为一个新文件**，可指定新的 ID、名称、描述
 - **回滚**到任意历史版本（实际创建新版本，不会修改历史）
 - 按自定义分类**分组管理**托管文件，并按分组筛选列表
 
@@ -49,6 +50,23 @@
 ### 差异对比（左右并排）
 
 访问 `/manage/managed-file-versions/diff?id=<id>&from=<v1>&to=<v2>` 可查看两个版本的并排差异，采用自主实现的 Myers LCS 算法（无外部依赖）。
+
+### 复制为新托管文件
+
+把托管文件（当前内容）或它的任意历史版本另存为一个**全新的托管文件**。入口位于文件列表、版本历史、版本查看、回滚预览和差异对比页。
+
+表单需要填写：
+
+| 字段 | 说明 |
+|------|------|
+| New file ID | 必填且必须唯一；只允许字母、数字、`.`、`_`、`-`。默认建议 `<原ID>-copy`（冲突时自动加 `-2`、`-3`…） |
+| New file name | 显示名，默认 `<原名称> (copy)` |
+| Description | 备注 / 描述，可留空 |
+
+- 副本保持与源文件相同的 provider 类型，`providerId` 一并复制，因此 Config File Provider 的编辑界面可以正常打开。
+- 新文件继承源文件的分组。
+- `GlobalConfigFiles.save()` 会触发 `SaveableListener`，插件自动为新文件记录一条 `CREATE` 版本，审计轨迹完整。
+- ID 重复、格式非法、源文件不存在或版本内容缺失时，表单原地显示错误并保留已填内容，不会留下半成品。
 
 ### 回滚（两步确认）
 
@@ -121,7 +139,9 @@ Manage Jenkins → Managed File Versions
     └── 表格: ID | 名称 | 描述 | 操作
 ```
 
-文件表格每一行提供 `历史记录`、`编辑`（委托给 Config File Provider）、`删除` 和行内分组下拉选择器。
+文件表格每一行提供 `历史记录`、`编辑`（委托给 Config File Provider）、`复制`、`删除` 和行内分组下拉选择器。
+
+版本内容页（查看版本 / 回滚预览）提供 `Copy as new file`，差异对比页提供 `Save V<n> as a new file`；文件列表与版本历史每行也有 `Copy`。这些入口都进入表单填写新文件的 ID、名称与描述。
 
 分组表格每一行提供 `删除` 操作（带确认提示）。
 
@@ -141,6 +161,7 @@ action/    ManagedFileHistoryAction    ← 单文件历史视图
 action/    ManagedFileDiffAction       ← 左右并排差异对比
 action/    ManagedFileRollbackAction  ← 两步确认回滚
 action/    ManagedFileViewVersionAction← 单版本原始内容查看
+action/    ManagedFileCopyAction       ← 复制为新文件的表单模型
 ```
 
 ### 编辑操作的数据流
@@ -192,6 +213,10 @@ ManagedFileRollbackAction.doConfirm
 | `/manage/managed-file-versions/deleteGroup`       | POST | 删除分组（原地刷新）       |
 | `/manage/managed-file-versions/assign`            | POST | 分配/取消分配文件到分组    |
 | `/manage/managed-file-versions/deleteConfig`     | POST | 删除托管文件（原地刷新）    |
+| `/manage/managed-file-versions/copy?id=<fileId>&version=<n>` | GET | 复制为新文件的表单（`version` 省略或 0 = 当前内容） |
+| `/manage/managed-file-versions/copyConfig`        | POST | 执行复制，创建新托管文件    |
+
+> 「复制为新文件」由上面两个端点完成：GET 渲染表单，POST 执行创建。
 
 ---
 
@@ -226,6 +251,8 @@ mvn hpi:run
 - **无外部差异库**：`DiffUtil` 是自主实现的 Myers LCS 算法，适用于小规模托管文件。对于数兆字节的大型配置文件，建议切换到 `java-diff-utils`。
 - **手写 JSON**：`GroupStore` 手动解析和序列化 `groups.json`，保持依赖最小化。JSON 结构刻意保持简单，任何超出标准格式的内容都会被拒绝。
 - **原地渲染**：`ManagedFileVersionsAction.renderInPlace()` 使用 `HttpResponses.forwardToView` 重新渲染同一视图，避免 302 重定向，从而保持滚动位置和表单状态——但这也意味着 F5 会重复提交表单，因此删除按钮添加了浏览器 `confirm()` 保护。
+- **样式**：全部集中在 `webapp/css/mfvm.css`，颜色只取自 Jenkins 主题变量（`--card-background`、`--jenkins-border-color`、`--pre-background`、`--success-color` 等），浅色 / 深色主题自动适配，页面里不再有硬编码色值；差异行的绿 / 红 / 黄用 `color-mix()` 半透明叠加。样式表通过 `<l:header>` 注入 `<head>`——它必须是 `<l:layout>` 的直接子节点，嵌在 `<l:main-panel>` 内时 `mode='header'` 不会渲染它——以此避免样式闪屏。
+- **复制为新文件**：`doCopyConfig` 校验新 ID（格式 + 唯一性）后，用反射调用源 Config 类的 4 / 5 参数构造函数生成同类型副本，找不到构造函数时回退到 `SimpleConfig`，再用 `GlobalConfigFiles.save()` 落盘。这里**不能**用 `ConfigProvider.newConfig(String, String, String, String)`：其默认实现会调用未实现的 `newConfig(String)` 并抛 `AbstractMethodError`（官方 `ConfigFilesManagement.doAddConfig` 也用 `Util.isOverridden` 规避了这一点）。`save()` 触发 `SaveableListener`，自动记录一条 `CREATE` 版本；副本同时继承源文件的分组。
 
 ---
 
@@ -236,12 +263,14 @@ managed-file-version-manager/
 ├── pom.xml
 └── src/main/
     ├── java/com/example/jenkins/managedfile/
-    │   ├── action/       ← 5 个 Stapler Action + ManagementLink
+    │   ├── action/       ← 6 个 Stapler Action + ManagementLink
     │   ├── listener/     ← SaveableListener @Extension
     │   ├── model/        ← 不可变 POJO + Operation 枚举
     │   ├── service/      ← 快照对比和编排
     │   ├── store/        ← VersionStore + GroupStore
     │   └── util/         ← SHA-256 + 差异算法
+    ├── webapp/
+    │   └── css/mfvm.css                            ← 统一主题样式（Jenkins CSS 变量）
     └── resources/
         ├── index.jelly                                ← 插件描述页面
         └── com/example/jenkins/managedfile/action/
@@ -249,7 +278,8 @@ managed-file-version-manager/
             ├── ManagedFileHistoryAction/index.jelly
             ├── ManagedFileDiffAction/index.jelly
             ├── ManagedFileRollbackAction/index.jelly
-            └── ManagedFileViewVersionAction/index.jelly
+            ├── ManagedFileViewVersionAction/index.jelly
+            └── ManagedFileCopyAction/index.jelly      ← 复制为新文件的表单
 ```
 
 ---

@@ -38,10 +38,18 @@
             </j:if>
           </table>
 
-          <h3>Content Preview (V${it.targetVersion})</h3>
-          <pre class="managedfile-content"><j:out value="${it.targetContent}"/></pre>
+          <div class="mfvm-content-head">
+            <h3>Content Preview (V${it.targetVersion})</h3>
+            <div class="mfvm-content-actions">
+              <a href="${rootURL}/manage/managed-file-versions/copy?id=${it.fileId}&amp;version=${it.targetVersion}"
+                 class="jenkins-button" title="Create a new managed file from V${it.targetVersion}">Copy as new file</a>
+            </div>
+          </div>
+          <div class="mfvm-content-panel">
+            <pre class="mfvm-content"><j:out value="${it.targetContent}"/></pre>
+          </div>
 
-          <form method="post" action="confirm">
+          <form method="post" action="confirm" style="margin-top: 16px;">
             <input type="hidden" name="id" value="${it.fileId}"/>
             <input type="hidden" name="version" value="${it.targetVersion}"/>
             <button type="submit" class="jenkins-button jenkins-button--primary">Confirm Rollback</button>
@@ -49,6 +57,10 @@
           </form>
         </j:otherwise>
       </j:choose>
+
     </l:main-panel>
+    <l:header>
+      <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/managed-file-version-manager/css/mfvm.css"/>
+    </l:header>
   </l:layout>
 </j:jelly>

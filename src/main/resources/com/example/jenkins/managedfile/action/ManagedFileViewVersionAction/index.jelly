@@ -68,12 +68,21 @@
             </j:otherwise>
           </j:choose>
           
-          <h3>Content</h3>
-          <div style="border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden;">
-            <pre class="managedfile-content" style="margin: 0; padding: 16px; background-color: #f6f8fa; font-family: monospace; font-size: 13px; line-height: 1.5; overflow-x: auto;"><j:out value="${it.content}"/></pre>
+          <div class="mfvm-content-head">
+            <h3>Content</h3>
+            <div class="mfvm-content-actions">
+              <a href="${rootURL}/manage/managed-file-versions/copy?id=${it.fileId}&amp;version=${it.version}"
+                 class="jenkins-button" title="Create a new managed file from V${it.version}">Copy as new file</a>
+            </div>
+          </div>
+          <div class="mfvm-content-panel">
+            <pre class="mfvm-content"><j:out value="${it.content}"/></pre>
           </div>
         </j:otherwise>
       </j:choose>
     </l:main-panel>
+    <l:header>
+      <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/managed-file-version-manager/css/mfvm.css"/>
+    </l:header>
   </l:layout>
 </j:jelly>

@@ -2,12 +2,15 @@ package com.example.jenkins.managedfile.action;
 
 import com.example.jenkins.managedfile.model.Group;
 import com.example.jenkins.managedfile.model.ManagedFileVersion;
+import com.example.jenkins.managedfile.model.SimpleConfig;
 import com.example.jenkins.managedfile.service.ManagedFileVersionService;
 import com.example.jenkins.managedfile.store.GroupStore;
+import com.example.jenkins.managedfile.store.VersionStore;
 import hudson.Extension;
 import hudson.model.ManagementLink;
 import hudson.security.Permission;
 import jenkins.model.Jenkins;
+import org.jenkinsci.lib.configprovider.ConfigProvider;
 import org.jenkinsci.lib.configprovider.model.Config;
 import org.jenkinsci.plugins.configfiles.GlobalConfigFiles;
 import org.kohsuke.stapler.HttpRedirect;
@@ -20,7 +23,9 @@ import org.kohsuke.stapler.interceptor.RequirePOST;
 import org.kohsuke.stapler.verb.POST;
 
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -113,12 +118,135 @@ public class ManagedFileVersionsAction extends ManagementLink {
         throw HttpResponses.forwardToView(new ManagedFileRollbackAction(), "index.jelly");
     }
 
+    @WebMethod(name = "copy")
+    public void copy(StaplerRequest2 req) throws Exception {
+        throw HttpResponses.forwardToView(new ManagedFileCopyAction(), "index.jelly");
+    }
+
     @POST
     @RequirePOST
     public HttpResponse doConfirm(StaplerRequest2 req,
                                   @QueryParameter("id") String id,
                                   @QueryParameter("version") int version) throws IOException {
         return new ManagedFileRollbackAction().doConfirm(req, id, version);
+    }
+
+    /**
+     * Creates a NEW managed file from the current content of a file, or from
+     * one of its historical versions. The caller supplies the new id / name /
+     * description; the copy keeps the source file's concrete Config type and
+     * provider id.
+     *
+     * <p>We deliberately do NOT use
+     * {@code ConfigProvider.newConfig(String, String, String, String)}: its
+     * default implementation delegates to {@code newConfig(String)}, which
+     * throws {@link AbstractMethodError} for providers that do not override it
+     * (Config File Provider itself guards this with {@code Util.isOverridden}).
+     * Instead the new Config is built from the source class' constructor.</p>
+     *
+     * <p>{@link GlobalConfigFiles#save(Config)} is an upsert, so saving a Config
+     * with an unused id appends it. That save also fires SaveableListener,
+     * which makes the plugin record a CREATE version automatically.</p>
+     */
+    @POST
+    @RequirePOST
+    public HttpResponse doCopyConfig(@QueryParameter("id") String sourceId,
+                                     @QueryParameter("version") int version,
+                                     @QueryParameter("newId") String newId,
+                                     @QueryParameter("newName") String newName,
+                                     @QueryParameter("newComment") String newComment) {
+        ManagedFileCopyAction form = new ManagedFileCopyAction();
+        form.setSubmitted(newId, newName, newComment);
+        try {
+            VersionStore.validateFileId(sourceId);
+            String targetId = newId == null ? "" : newId.trim();
+            VersionStore.validateFileId(targetId);
+
+            GlobalConfigFiles store = GlobalConfigFiles.get();
+            if (store.getById(targetId) != null) {
+                throw new IllegalArgumentException(
+                        "A managed file with ID '" + targetId + "' already exists.");
+            }
+            Config source = store.getById(sourceId);
+            if (source == null) {
+                throw new IllegalArgumentException(
+                        "Source managed file '" + sourceId + "' no longer exists.");
+            }
+
+            String content;
+            if (version > 0) {
+                content = ManagedFileVersionService.getInstance().getVersionContent(sourceId, version);
+                if (content == null) {
+                    throw new IOException("Content of V" + version + " is missing.");
+                }
+            } else {
+                content = source.content == null ? "" : source.content;
+            }
+
+            ConfigProvider provider = ConfigProvider.getByIdOrNull(source.getProviderId());
+            if (provider == null) {
+                throw new IOException("Config provider not found: " + source.getProviderId());
+            }
+
+            Config copy = buildCopy(source, targetId,
+                    newName == null ? "" : newName.trim(),
+                    newComment == null ? "" : newComment.trim(),
+                    content);
+            store.save(copy);
+
+            // A copy keeps the source file's group, when one is assigned.
+            try {
+                String groupId = GroupStore.getInstance().getFileGroupId(sourceId);
+                if (groupId != null && !groupId.isEmpty()) {
+                    GroupStore.getInstance().assign(targetId, groupId);
+                }
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "Copied " + targetId + " but could not inherit group", e);
+            }
+
+            return new HttpRedirect("../");
+        } catch (IllegalArgumentException | IOException e) {
+            LOGGER.log(Level.WARNING, "Failed to copy managed file " + sourceId, e);
+            form.setError(e.getMessage() == null ? e.toString() : e.getMessage());
+            return HttpResponses.forwardToView(form, "index.jelly");
+        }
+    }
+
+    /**
+     * Build a Config of the SAME concrete type as the source, with the new
+     * id / name / comment / content. Providers normally expose a 4-arg
+     * constructor (id, name, comment, content); some also take providerId as
+     * a 5th argument. If neither shape exists, fall back to this plugin's own
+     * {@link SimpleConfig}, which still carries the correct providerId.
+     */
+    private static Config buildCopy(Config source, String targetId, String name,
+                                    String comment, String content) throws IOException {
+        Class<?> type = source.getClass();
+        String providerId = source.getProviderId() == null ? "" : source.getProviderId();
+        for (int arity = 4; arity <= 5; arity++) {
+            try {
+                Class<?>[] signature = new Class<?>[arity];
+                Arrays.fill(signature, String.class);
+                Object[] args = new Object[arity];
+                args[0] = targetId;
+                args[1] = name;
+                args[2] = comment;
+                args[3] = content;
+                if (arity == 5) {
+                    args[4] = providerId;
+                }
+                Constructor<?> ctor = type.getDeclaredConstructor(signature);
+                ctor.setAccessible(true);
+                Config copy = (Config) ctor.newInstance(args);
+                copy.setProviderId(providerId);
+                return copy;
+            } catch (NoSuchMethodException ignore) {
+                // Try the next constructor shape.
+            } catch (ReflectiveOperationException e) {
+                throw new IOException("Cannot instantiate " + type.getName() + ": " + e, e);
+            }
+        }
+        return new SimpleConfig(targetId, name, comment, content, providerId);
     }
 
     // ---------------- POST: group management ----------------

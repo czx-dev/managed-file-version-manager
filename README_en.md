@@ -19,6 +19,7 @@ version. From the management page you can then:
 - View the **full history** of any managed file
 - **Diff** any two versions (side-by-side)
 - **View** the raw content of any historical version
+- **Duplicate** a managed file (current content or any historical version) into a new file, with a new id, name and description
 - **Rollback** to any prior version (creates a new version, never mutates history)
 - **Group** managed files under user-defined categories and filter the list by group
 
@@ -57,6 +58,28 @@ spurious new version is recorded.
 
 `/manage/managed-file-versions/diff?id=<id>&from=<v1>&to=<v2>` renders a paired old/new diff
 using a hand-rolled Myers LCS implementation (no external diff library).
+
+### Duplicate as a new managed file
+
+Save the current content of a managed file, or any one of its historical versions, as a **brand new
+managed file**. Entry points live on the file list, version history, view-version, rollback preview
+and diff pages.
+
+The form asks for:
+
+| Field | Notes |
+|-------|-------|
+| New file ID | Required and unique; letters, digits, `.`, `_`, `-` only. Suggested as `<sourceId>-copy` (auto-suffixed `-2`, `-3`, ... on collision) |
+| New file name | Display name, suggested as `<source name> (copy)` |
+| Description | Optional comment |
+
+- The copy keeps the source file's concrete Config type and `providerId`, so Config File Provider's
+  edit page keeps working.
+- The new file inherits the source file's group.
+- `GlobalConfigFiles.save()` fires `SaveableListener`, so the plugin records a `CREATE` version for
+  the new file automatically — the audit trail stays intact.
+- Duplicate/invalid IDs, a missing source file or missing version content re-render the form with an
+  error and the entered values, without creating a partial file.
 
 ### Rollback (two-stage confirmation)
 
@@ -133,8 +156,12 @@ Manage Jenkins → Managed File Versions
     └── table: ID | Name | Description | Actions
 ```
 
-Each row in the file table exposes `History`, `Edit` (delegates to Config File Provider),
+Each row in the file table exposes `History`, `Edit` (delegates to Config File Provider), `Copy`,
 `Delete`, and an inline group `<select>`.
+
+Content views (view version / rollback preview) expose `Copy as new file`; the diff page exposes
+`Save V<n> as a new file` links. The file list and version history also have a `Copy` link per row.
+All of them lead to the form for the new id, name and description.
 
 Each row in the groups table exposes `Delete` (with confirm).
 
@@ -154,6 +181,7 @@ action/     ManagedFileHistoryAction    ← per-file history view
 action/     ManagedFileDiffAction       ← side-by-side diff
 action/     ManagedFileRollbackAction   ← two-stage rollback
 action/     ManagedFileViewVersionAction← raw content of a single version
+action/     ManagedFileCopyAction      ← backing model for the duplicate form
 ```
 
 ### Data flow for an edit
@@ -206,6 +234,11 @@ ManagedFileRollbackAction.doConfirm
 | `/manage/managed-file-versions/deleteGroup`                                        | POST   | Delete a group (in-place)         |
 | `/manage/managed-file-versions/assign`                                             | POST   | Assign / unassign file → group    |
 | `/manage/managed-file-versions/deleteConfig`                                       | POST   | Delete managed file (in-place)    |
+| `/manage/managed-file-versions/copy?id=<fileId>&version=<n>`                       | GET    | Duplicate form (omit version / 0 = current content) |
+| `/manage/managed-file-versions/copyConfig`                                        | POST   | Create the new managed file      |
+
+> "Duplicate as a new file" is handled by the two endpoints above: GET renders the form, POST
+> performs the creation.
 
 ---
 
@@ -251,6 +284,21 @@ mvn hpi:run
   `HttpResponses.forwardToView` to re-render the same view without a 302. This preserves scroll
   position and form state — but it does mean F5 re-submits the form, so delete buttons have a
   browser `confirm()` guard.
+- **Styling**: all CSS lives in `webapp/css/mfvm.css` and uses only Jenkins theme variables
+  (`--card-background`, `--jenkins-border-color`, `--pre-background`, `--success-color`, ...) rather
+  than hard-coded colours, so light and dark themes both work. Added/removed/modified diff rows use
+  `color-mix()` to lay translucent tints over the current background. The stylesheet is injected via
+  `<l:header>` — it must be a direct child of `<l:layout>` (nesting it inside `<l:main-panel>` means
+  it never renders in `mode='header'`) — which avoids a flash of unstyled content.
+- **Duplicating a file**: `doCopyConfig` validates the new id (`VersionStore.validateFileId` plus a
+  uniqueness check), then reflectively invokes the source Config class' 4-/5-arg constructor to build
+  a copy of the same concrete type, falling back to `SimpleConfig` when neither shape exists, and
+  persists it via `GlobalConfigFiles.save()`. We deliberately avoid
+  `ConfigProvider.newConfig(String, String, String, String)`: its default implementation calls
+  `newConfig(String)`, which throws `AbstractMethodError` for providers that do not override it —
+  Config File Provider's own `doAddConfig` guards this with `Util.isOverridden`. The save fires
+  `SaveableListener` (producing a `CREATE` version automatically) and the copy inherits the source
+  file's group.
 
 ---
 
@@ -261,12 +309,14 @@ managed-file-version-manager/
 ├── pom.xml
 └── src/main/
     ├── java/com/example/jenkins/managedfile/
-    │   ├── action/       ← 5 Stapler actions + ManagementLink
+    │   ├── action/       ← 6 Stapler actions + ManagementLink
     │   ├── listener/     ← SaveableListener @Extension
     │   ├── model/        ← immutable POJOs + Operation enum
     │   ├── service/      ← snapshot diff & orchestration
     │   ├── store/        ← VersionStore + GroupStore
     │   └── util/         ← Sha256 + Diff
+    ├── webapp/
+    │   └── css/mfvm.css                            ← shared theme-aware styles
     └── resources/
         ├── index.jelly                                ← plugin descriptor body
         └── com/example/jenkins/managedfile/action/
@@ -274,7 +324,8 @@ managed-file-version-manager/
             ├── ManagedFileHistoryAction/index.jelly
             ├── ManagedFileDiffAction/index.jelly
             ├── ManagedFileRollbackAction/index.jelly
-            └── ManagedFileViewVersionAction/index.jelly
+            ├── ManagedFileViewVersionAction/index.jelly
+            └── ManagedFileCopyAction/index.jelly      ← duplicate form
 ```
 
 ---

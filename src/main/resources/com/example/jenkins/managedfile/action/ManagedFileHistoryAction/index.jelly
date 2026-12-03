@@ -65,12 +65,13 @@
                           ${v.timestamp}
                         </j:if>
                       </td>
-                      <td><code title="${v.sha256}">${v.sha256}</code></td>
+                      <td><code class="mfvm-code" title="${v.sha256}">${v.sha256}</code></td>
                       <td>
                         <a href="${rootURL}/manage/managed-file-versions/view?id=${it.fileId}&amp;version=${v.version}">View</a>
                         <j:if test="${v.version > 1}">
                           | <a href="${rootURL}/manage/managed-file-versions/diff?id=${it.fileId}&amp;from=${v.version - 1}&amp;to=${v.version}">Diff</a>
                         </j:if>
+                        | <a href="${rootURL}/manage/managed-file-versions/copy?id=${it.fileId}&amp;version=${v.version}">Copy</a>
                       </td>
                     </tr>
                   </j:forEach>
@@ -80,6 +81,10 @@
           </j:choose>
         </j:otherwise>
       </j:choose>
+
     </l:main-panel>
+    <l:header>
+      <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/managed-file-version-manager/css/mfvm.css"/>
+    </l:header>
   </l:layout>
 </j:jelly>

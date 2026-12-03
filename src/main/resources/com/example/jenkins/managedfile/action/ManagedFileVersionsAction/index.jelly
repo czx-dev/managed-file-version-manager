@@ -4,24 +4,7 @@
     <l:main-panel>
       <h1>${it.displayName}</h1>
       <p>View, diff and rollback version history for Managed Files. Use the controls below to search, group and sort the list.</p>
-      <p style="color: #57606a; font-size: 12px; margin-top: 4px;">Storage: <code>${it.storagePath}</code></p>
-
-      <style>
-        .mfvm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; padding: 10px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; }
-        .mfvm-toolbar form { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
-        .mfvm-toolbar input[type="text"], .mfvm-toolbar select { padding: 4px 8px; border: 1px solid #d0d7de; border-radius: 4px; font-size: 13px; }
-        .mfvm-toolbar button { font-size: 13px; }
-        .mfvm-sort-th a { text-decoration: none; color: inherit; }
-        .mfvm-sort-th a:hover { text-decoration: underline; }
-        .mfvm-sort-indicator { color: #57606a; margin-left: 4px; font-size: 11px; }
-        .mfvm-section-title { margin-top: 24px; }
-        .mfvm-group-row { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid #d0d7de33; }
-        .mfvm-group-row:last-child { border-bottom: none; }
-        .mfvm-group-row code { background: #f6f8fa; padding: 2px 6px; border-radius: 4px; }
-        .mfvm-inline-form { display: inline; margin: 0; }
-        .mfvm-inline-form select { padding: 3px 6px; font-size: 12px; border: 1px solid #d0d7de; border-radius: 4px; }
-        .mfvm-empty { padding: 20px; color: #57606a; font-style: italic; }
-      </style>
+      <p class="mfvm-storage-note">Storage: <code class="mfvm-code">${it.storagePath}</code></p>
 
       <!-- Toolbar: search, group filter, reset -->
       <div style="margin-bottom: 12px;">
@@ -82,7 +65,7 @@
                         <code title="${row.groupDisplayName}">${row.groupDisplayName}</code>
                       </j:when>
                       <j:otherwise>
-                        <span style="color: #6e7681;">—</span>
+                        <span class="mfvm-muted">—</span>
                       </j:otherwise>
                     </j:choose>
                   </td>
@@ -100,6 +83,7 @@
                   <td>
                     <a href="history?id=${row.id}">History</a>
                     <a href="${rootURL}/configfiles/editConfig?id=${row.id}" style="margin-left: 8px;">Edit</a>
+                    <a href="copy?id=${row.id}" style="margin-left: 8px;" title="Create a new managed file from this file's current content">Copy</a>
                     <form method="post" action="deleteConfig" class="mfvm-inline-form" style="margin-left: 8px;"
                           onsubmit="return confirm('Delete managed file ${row.id}? This will also remove it from Config File Provider.');">
                       <input type="hidden" name="fileId" value="${row.id}"/>
@@ -197,5 +181,8 @@
         </j:otherwise>
       </j:choose>
     </l:main-panel>
+    <l:header>
+      <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/managed-file-version-manager/css/mfvm.css"/>
+    </l:header>
   </l:layout>
 </j:jelly>
