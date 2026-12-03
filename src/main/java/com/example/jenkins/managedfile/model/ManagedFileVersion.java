@@ -1,11 +1,18 @@
 package com.example.jenkins.managedfile.model;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Immutable metadata describing a single version of a managed file.
  */
 public class ManagedFileVersion {
+
+    /** Human-readable timestamp in the Jenkins server's local time zone. */
+    private static final DateTimeFormatter DISPLAY_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                    .withZone(ZoneId.systemDefault());
 
     private final int version;
     private final String fileId;
@@ -62,6 +69,15 @@ public class ManagedFileVersion {
 
     public Instant getTimestamp() {
         return timestamp;
+    }
+
+    /**
+     * Timestamp for display, e.g. {@code 2026-12-03 15:23:30}, converted to the
+     * Jenkins server's local time zone. The raw {@link Instant} stays available
+     * through {@link #getTimestamp()} for sorting and for hover tooltips.
+     */
+    public String getFormattedTimestamp() {
+        return timestamp == null ? "" : DISPLAY_TIME.format(timestamp);
     }
 
     public Operation getOperation() {

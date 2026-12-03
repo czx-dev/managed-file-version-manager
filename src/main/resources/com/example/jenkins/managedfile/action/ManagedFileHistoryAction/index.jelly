@@ -62,7 +62,7 @@
                       <td>${v.user}</td>
                       <td>
                         <j:if test="${v.timestamp != null}">
-                          ${v.timestamp}
+                          <span title="${v.timestamp}">${v.formattedTimestamp}</span>
                         </j:if>
                       </td>
                       <td><code class="mfvm-code" title="${v.sha256}">${v.sha256}</code></td>

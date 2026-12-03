@@ -39,6 +39,17 @@
   color: var(--text-color-secondary, #57606a);
 }
 
+/* Long descriptions are clipped; the full text stays in the title tooltip. */
+.mfvm-desc {
+  display: inline-block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--text-color, inherit);
+}
+
 .mfvm-storage-note {
   font-size: var(--font-size-xs, .75rem);
   margin-top: 4px;

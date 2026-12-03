@@ -443,7 +443,7 @@ public class ManagedFileVersionsAction extends ManagementLink {
                 }
             }
             List<ManagedFileVersion> history = ManagedFileVersionService.getInstance().getHistory(c.id);
-            rows.add(new ManagedFileRow(c.id, c.name, history, groupId));
+            rows.add(new ManagedFileRow(c.id, c.name, c.comment, history, groupId));
         }
 
         boolean descending = "desc".equalsIgnoreCase(sortDir);
@@ -476,12 +476,20 @@ public class ManagedFileVersionsAction extends ManagementLink {
     public static final class ManagedFileRow {
         public final String id;
         public final String name;
+        /** The managed file's own description (Config.comment). */
+        public final String description;
         public final List<ManagedFileVersion> history;
         public final String groupId;
 
         public ManagedFileRow(String id, String name, List<ManagedFileVersion> history, String groupId) {
+            this(id, name, "", history, groupId);
+        }
+
+        public ManagedFileRow(String id, String name, String description,
+                              List<ManagedFileVersion> history, String groupId) {
             this.id = id;
             this.name = name;
+            this.description = description == null ? "" : description;
             this.history = history == null ? Collections.emptyList() : history;
             this.groupId = groupId == null ? "" : groupId;
         }

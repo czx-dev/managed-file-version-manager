@@ -45,7 +45,7 @@
                   </tr>
                   <tr>
                     <td><strong>Time</strong></td>
-                    <td>${it.metadata.timestamp}</td>
+                    <td><span title="${it.metadata.timestamp}">${it.metadata.formattedTimestamp}</span></td>
                   </tr>
                   <tr>
                     <td><strong>SHA256</strong></td>

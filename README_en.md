@@ -95,7 +95,7 @@ list view supports:
 
 - Search by name
 - Filter by group
-- Sort by name / id / version count / latest operation time
+- Sort by name / id / version count / latest time
 - Inline group selector (auto-submits on change)
 - Inline delete with confirmation
 
@@ -150,7 +150,7 @@ Manage Jenkins → Managed File Versions
 │   ├── Search name: [________]  Group: [▼]  [Apply]  [Reset]
 │   └── [+ New Managed File]
 ├── Managed Files (n)
-│   └── table: Name | ID | Group | Versions | Latest Op | Latest Time | Actions
+│   └── table: Name | ID | Group | Versions | Description | Latest Time | Actions
 └── Groups
     ├── Create form (ID, Name, Description)
     └── table: ID | Name | Description | Actions
@@ -162,6 +162,13 @@ Each row in the file table exposes `History`, `Edit` (delegates to Config File P
 Content views (view version / rollback preview) expose `Copy as new file`; the diff page exposes
 `Save V<n> as a new file` links. The file list and version history also have a `Copy` link per row.
 All of them lead to the form for the new id, name and description.
+
+The `Description` column shows the managed file's own description (`Config.comment`, the Description
+field in Config File Provider's edit page); long values are clipped with the full text in a hover
+tooltip, and empty values render as `—`.
+
+Time columns are rendered as `yyyy-MM-dd HH:mm:ss` in the Jenkins server's local time zone; hover to
+see the raw ISO-8601 UTC timestamp.
 
 Each row in the groups table exposes `Delete` (with confirm).
 
