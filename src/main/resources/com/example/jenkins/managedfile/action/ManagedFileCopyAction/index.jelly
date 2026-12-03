@@ -49,6 +49,24 @@
                                       placeholder="optional description">${it.newComment}</textarea>
                         </div>
 
+                        <div class="mfvm-form-row">
+                            <label for="mfvm-new-group">Group</label>
+                            <select id="mfvm-new-group" name="newGroupId">
+                                <option value="">(no group)</option>
+                                <j:forEach var="g" items="${it.groups}">
+                                    <j:choose>
+                                        <j:when test="${g.id == it.newGroupId}">
+                                            <option value="${g.id}" selected="selected">${g.name}</option>
+                                        </j:when>
+                                        <j:otherwise>
+                                            <option value="${g.id}">${g.name}</option>
+                                        </j:otherwise>
+                                    </j:choose>
+                                </j:forEach>
+                            </select>
+                            <small>Defaults to the source file's group. Choose "(no group)" to leave the copy unassigned.</small>
+                        </div>
+
                         <div class="mfvm-form-actions">
                             <button type="submit" class="jenkins-button jenkins-button--primary">Create copy</button>
                             <a href="${rootURL}/manage/managed-file-versions" class="jenkins-button">Cancel</a>

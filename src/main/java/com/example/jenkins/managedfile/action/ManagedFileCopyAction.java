@@ -1,6 +1,8 @@
 package com.example.jenkins.managedfile.action;
 
+import com.example.jenkins.managedfile.model.Group;
 import com.example.jenkins.managedfile.service.ManagedFileVersionService;
+import com.example.jenkins.managedfile.store.GroupStore;
 import com.example.jenkins.managedfile.store.VersionStore;
 import hudson.Extension;
 import hudson.model.Action;
@@ -9,6 +11,8 @@ import org.jenkinsci.lib.configprovider.model.Config;
 import org.jenkinsci.plugins.configfiles.GlobalConfigFiles;
 import org.kohsuke.stapler.Stapler;
 import org.kohsuke.stapler.StaplerRequest2;
+
+import java.util.List;
 
 /**
  * Backing model for the "Copy as new managed file" form.
@@ -29,6 +33,7 @@ public class ManagedFileCopyAction implements Action, ModelObject {
     private String newId;
     private String newName;
     private String newComment;
+    private String newGroupId;
     private String error;
 
     public ManagedFileCopyAction() {
@@ -118,6 +123,20 @@ public class ManagedFileCopyAction implements Action, ModelObject {
         return name.isEmpty() ? "" : name + " (copy)";
     }
 
+    /** Groups offered in the copy form. */
+    public List<Group> getGroups() {
+        return GroupStore.getInstance().listGroups();
+    }
+
+    /** The source file's group, used as the form's default selection. */
+    public String getSuggestedGroupId() {
+        if (sourceId == null) {
+            return "";
+        }
+        String g = GroupStore.getInstance().getFileGroupId(sourceId);
+        return g == null ? "" : g;
+    }
+
     public String getNewId() {
         return newId == null ? getSuggestedId() : newId;
     }
@@ -130,15 +149,20 @@ public class ManagedFileCopyAction implements Action, ModelObject {
         return newComment == null ? "" : newComment;
     }
 
+    public String getNewGroupId() {
+        return newGroupId == null ? getSuggestedGroupId() : newGroupId;
+    }
+
     public String getError() {
         return error == null ? "" : error;
     }
 
     /** Re-populate the form after a failed POST. */
-    public void setSubmitted(String newId, String newName, String newComment) {
+    public void setSubmitted(String newId, String newName, String newComment, String newGroupId) {
         this.newId = newId;
         this.newName = newName;
         this.newComment = newComment;
+        this.newGroupId = newGroupId;
     }
 
     public void setError(String error) {

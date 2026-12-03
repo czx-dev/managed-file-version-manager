@@ -6,29 +6,29 @@
       <p>View, diff and rollback version history for Managed Files. Use the controls below to search, group and sort the list.</p>
       <p class="mfvm-storage-note">Storage: <code class="mfvm-code">${it.storagePath}</code></p>
 
-      <!-- Toolbar: search, group filter, reset -->
+      <!-- Toolbar -->
       <div style="margin-bottom: 12px;">
         <a href="${rootURL}/configfiles/selectProvider" class="jenkins-button jenkins-button--primary">+ New Managed File</a>
       </div>
+
+      <!-- Group views: Jenkins-views-style tab bar. Each tab is a plain link
+           carrying ?group=<id>, so no JavaScript is needed (CSP friendly). -->
+      <div class="mfvm-view-tabs">
+        <j:forEach var="tab" items="${it.groupTabs}">
+          <a href="${it.groupUrl(tab.id)}"
+             class="mfvm-view-tab ${it.groupFilter == tab.id ? 'is-active' : ''}"
+             title="${tab.description}">${tab.name}<span class="mfvm-view-tab-count">${tab.count}</span></a>
+        </j:forEach>
+        <a href="#mfvm-groups" class="mfvm-view-tab mfvm-view-tab--new" title="Create a group">+ New Group</a>
+      </div>
+
       <div class="mfvm-toolbar">
         <form method="get" action=".">
+          <input type="hidden" name="group" value="${it.groupFilter}"/>
+          <input type="hidden" name="sort" value="${it.sortKey}"/>
+          <input type="hidden" name="dir" value="${it.sortDir}"/>
           <label>Search name:
             <input type="text" name="q" value="${it.query}" placeholder="filter by name..."/>
-          </label>
-          <label>Group:
-            <select name="group">
-              <option value="">(all)</option>
-              <j:forEach var="g" items="${it.groups}">
-                <j:choose>
-                  <j:when test="${g.id == it.groupFilter}">
-                    <option value="${g.id}" selected="selected">${g.name}</option>
-                  </j:when>
-                  <j:otherwise>
-                    <option value="${g.id}">${g.name}</option>
-                  </j:otherwise>
-                </j:choose>
-              </j:forEach>
-            </select>
           </label>
           <button type="submit" class="jenkins-button jenkins-button--primary">Apply</button>
         </form>
@@ -129,7 +129,7 @@
       </j:choose>
 
       <!-- Group management -->
-      <h2 class="mfvm-section-title">Groups</h2>
+      <h2 class="mfvm-section-title" id="mfvm-groups">Groups</h2>
       <form method="post" action="createGroup" class="mfvm-toolbar">
         <label>ID:
           <input type="text" name="groupId" placeholder="e.g. production" required="required"/>

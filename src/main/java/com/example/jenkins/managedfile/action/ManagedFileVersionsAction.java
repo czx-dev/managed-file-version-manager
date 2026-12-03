@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -154,13 +155,19 @@ public class ManagedFileVersionsAction extends ManagementLink {
                                      @QueryParameter("version") int version,
                                      @QueryParameter("newId") String newId,
                                      @QueryParameter("newName") String newName,
-                                     @QueryParameter("newComment") String newComment) {
+                                     @QueryParameter("newComment") String newComment,
+                                     @QueryParameter("newGroupId") String newGroupId) {
         ManagedFileCopyAction form = new ManagedFileCopyAction();
-        form.setSubmitted(newId, newName, newComment);
+        form.setSubmitted(newId, newName, newComment, newGroupId);
         try {
             VersionStore.validateFileId(sourceId);
             String targetId = newId == null ? "" : newId.trim();
             VersionStore.validateFileId(targetId);
+            String targetGroupId = newGroupId == null ? "" : newGroupId.trim();
+            if (!targetGroupId.isEmpty()
+                    && GroupStore.getInstance().getGroup(targetGroupId) == null) {
+                throw new IllegalArgumentException("Unknown group: " + targetGroupId);
+            }
 
             GlobalConfigFiles store = GlobalConfigFiles.get();
             if (store.getById(targetId) != null) {
@@ -194,14 +201,14 @@ public class ManagedFileVersionsAction extends ManagementLink {
                     content);
             store.save(copy);
 
-            // A copy keeps the source file's group, when one is assigned.
-            try {
-                String groupId = GroupStore.getInstance().getFileGroupId(sourceId);
-                if (groupId != null && !groupId.isEmpty()) {
-                    GroupStore.getInstance().assign(targetId, groupId);
+            // The form chooses the group. It defaults to the source file's
+            // group but may be changed, or cleared with "(no group)".
+            if (!targetGroupId.isEmpty()) {
+                try {
+                    GroupStore.getInstance().assign(targetId, targetGroupId);
+                } catch (RuntimeException e) {
+                    LOGGER.log(Level.WARNING, "Copied " + targetId + " but could not assign group", e);
                 }
-            } catch (RuntimeException e) {
-                LOGGER.log(Level.WARNING, "Copied " + targetId + " but could not inherit group", e);
             }
 
             return new HttpRedirect("../");
@@ -506,6 +513,59 @@ public class ManagedFileVersionsAction extends ManagementLink {
             if (groupId.isEmpty()) return "";
             Group g = GroupStore.getInstance().getGroup(groupId);
             return g == null ? groupId : g.getName();
+        }
+    }
+
+    // ---------------- group view tabs ----------------
+
+    /** URL that activates a group tab while preserving search and sort. */
+    public String groupUrl(String groupId) {
+        StringBuilder sb = new StringBuilder("?");
+        if (groupId != null && !groupId.isEmpty()) {
+            sb.append("group=").append(encode(groupId)).append("&");
+        }
+        String q = getQuery();
+        if (!q.isEmpty()) sb.append("q=").append(encode(q)).append("&");
+        sb.append("sort=").append(encode(getSortKey()))
+          .append("&dir=").append(encode(getSortDir()));
+        return sb.toString();
+    }
+
+    /**
+     * An "All" tab plus one tab per group, each carrying the number of
+     * managed files it contains. Used to render a Jenkins-views-style tab bar.
+     */
+    public List<GroupTab> getGroupTabs() {
+        Map<String, String> assignments = GroupStore.getInstance().snapshotAssignments();
+        Map<String, Integer> perGroup = new HashMap<>();
+        int all = 0;
+        for (Config c : GlobalConfigFiles.get().getConfigs()) {
+            all++;
+            String gid = assignments.get(c.id);
+            if (gid != null && !gid.isEmpty()) {
+                perGroup.merge(gid, 1, Integer::sum);
+            }
+        }
+        List<GroupTab> tabs = new ArrayList<>();
+        tabs.add(new GroupTab("", "All", "", all));
+        for (Group g : GroupStore.getInstance().listGroups()) {
+            tabs.add(new GroupTab(g.getId(), g.getName(), g.getDescription(),
+                    perGroup.getOrDefault(g.getId(), 0)));
+        }
+        return tabs;
+    }
+
+    public static final class GroupTab {
+        public final String id;
+        public final String name;
+        public final String description;
+        public final int count;
+
+        GroupTab(String id, String name, String description, int count) {
+            this.id = id == null ? "" : id;
+            this.name = name == null || name.isEmpty() ? this.id : name;
+            this.description = description == null ? "" : description;
+            this.count = count;
         }
     }
 }

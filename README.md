@@ -17,7 +17,7 @@
 - **查看**任意历史版本的原始内容
 - 把托管文件（当前内容或任意历史版本）**复制为一个新文件**，可指定新的 ID、名称、描述
 - **回滚**到任意历史版本（实际创建新版本，不会修改历史）
-- 按自定义分类**分组管理**托管文件，并按分组筛选列表
+- 按自定义分类**分组管理**托管文件，以视图 tab 切换列表
 
 本插件采用非破坏性设计：历史记录仅追加（append-only），元数据文件 `metadata.xml` 为人类可读的 XML 格式。
 
@@ -62,11 +62,12 @@
 | New file ID | 必填且必须唯一；只允许字母、数字、`.`、`_`、`-`。默认建议 `<原ID>-copy`（冲突时自动加 `-2`、`-3`…） |
 | New file name | 显示名，默认 `<原名称> (copy)` |
 | Description | 备注 / 描述，可留空 |
+| Group | 新文件所属分组，默认继承源文件的分组；可改选其它分组，或选 `(no group)` 不分组 |
 
 - 副本保持与源文件相同的 provider 类型，`providerId` 一并复制，因此 Config File Provider 的编辑界面可以正常打开。
-- 新文件继承源文件的分组。
+- 新文件默认继承源文件的分组，也可在表单中改选其它分组或选择不分组。
 - `GlobalConfigFiles.save()` 会触发 `SaveableListener`，插件自动为新文件记录一条 `CREATE` 版本，审计轨迹完整。
-- ID 重复、格式非法、源文件不存在或版本内容缺失时，表单原地显示错误并保留已填内容，不会留下半成品。
+- ID 重复、格式非法、分组不存在、源文件不存在或版本内容缺失时，表单原地显示错误并保留已填内容，不会留下半成品。分组在创建文件**之前**校验，避免出现「文件已创建但没分组」的半成品。
 
 ### 回滚（两步确认）
 
@@ -76,15 +77,17 @@
 
 ### 分组管理
 
-用户可自定义标签（ID + 显示名 + 描述），每个文件只能属于一个分组。列表视图支持：
+用户可自定义标签（ID + 显示名 + 描述），每个文件只能属于一个分组。分组以**视图 tab**（仿 Jenkins 任务视图）呈现在列表上方：`All` 加上每个分组各一个 tab，tab 上显示该分组内的文件数，点击即切换，无需「选下拉 + 点 Apply」。切换时搜索词与排序状态会保留在 URL 中。
 
-- 按名称搜索
-- 按分组筛选
+列表视图支持：
+
+- 按名称搜索（保留当前分组与排序）
+- 点击分组 tab 筛选
 - 按名称 / ID / 版本数 / 最新时间排序
 - 行内分组选择器（选择后自动提交）
 - 行内删除（带确认提示）
 
-分组信息存储在独立的 JSON 文件中，不影响文件提供者自身的存储结构。
+tab 栏右侧的 `+ New Group` 可跳到下方分组管理表单。分组信息存储在独立的 JSON 文件中，不影响文件提供者自身的存储结构。
 
 ### 页面原地刷新
 
@@ -129,9 +132,9 @@ $JENKINS_HOME/
 
 ```
 Manage Jenkins → Managed File Versions
-├── 工具栏
-│   ├── 搜索名称: [________]  分组: [▼]  [应用]  [重置]
-│   └── [+ 新建托管文件]
+├── [+ 新建托管文件]
+├── 分组视图 tab: [All (n)] [Production (3)] ... [+ New Group]
+├── 工具栏: 搜索名称 [________] [应用] [重置]
 ├── 托管文件列表 (n)
 │   └── 表格: 名称 | ID | 分组 | 版本数 | 描述 | 最新时间 | 操作
 └── 分组管理
@@ -256,7 +259,7 @@ mvn hpi:run
 - **手写 JSON**：`GroupStore` 手动解析和序列化 `groups.json`，保持依赖最小化。JSON 结构刻意保持简单，任何超出标准格式的内容都会被拒绝。
 - **原地渲染**：`ManagedFileVersionsAction.renderInPlace()` 使用 `HttpResponses.forwardToView` 重新渲染同一视图，避免 302 重定向，从而保持滚动位置和表单状态——但这也意味着 F5 会重复提交表单，因此删除按钮添加了浏览器 `confirm()` 保护。
 - **样式**：全部集中在 `webapp/css/mfvm.css`，颜色只取自 Jenkins 主题变量（`--card-background`、`--jenkins-border-color`、`--pre-background`、`--success-color` 等），浅色 / 深色主题自动适配，页面里不再有硬编码色值；差异行的绿 / 红 / 黄用 `color-mix()` 半透明叠加。样式表通过 `<l:header>` 注入 `<head>`——它必须是 `<l:layout>` 的直接子节点，嵌在 `<l:main-panel>` 内时 `mode='header'` 不会渲染它——以此避免样式闪屏。
-- **复制为新文件**：`doCopyConfig` 校验新 ID（格式 + 唯一性）后，用反射调用源 Config 类的 4 / 5 参数构造函数生成同类型副本，找不到构造函数时回退到 `SimpleConfig`，再用 `GlobalConfigFiles.save()` 落盘。这里**不能**用 `ConfigProvider.newConfig(String, String, String, String)`：其默认实现会调用未实现的 `newConfig(String)` 并抛 `AbstractMethodError`（官方 `ConfigFilesManagement.doAddConfig` 也用 `Util.isOverridden` 规避了这一点）。`save()` 触发 `SaveableListener`，自动记录一条 `CREATE` 版本；副本同时继承源文件的分组。
+- **复制为新文件**：`doCopyConfig` 校验新 ID（格式 + 唯一性）后，用反射调用源 Config 类的 4 / 5 参数构造函数生成同类型副本，找不到构造函数时回退到 `SimpleConfig`，再用 `GlobalConfigFiles.save()` 落盘。这里**不能**用 `ConfigProvider.newConfig(String, String, String, String)`：其默认实现会调用未实现的 `newConfig(String)` 并抛 `AbstractMethodError`（官方 `ConfigFilesManagement.doAddConfig` 也用 `Util.isOverridden` 规避了这一点）。`save()` 触发 `SaveableListener`，自动记录一条 `CREATE` 版本；副本的分组由表单字段 `newGroupId` 决定，默认继承源文件分组，也可改选或不分组（分组在 `save()` 之前校验，避免出现「文件已创建但没分组」的半成品）。
 
 ---
 

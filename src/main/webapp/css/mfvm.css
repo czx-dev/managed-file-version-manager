@@ -135,6 +135,77 @@
   text-decoration: underline;
 }
 
+/* ---------- group view tabs (Jenkins "views" style) ---------- */
+.mfvm-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 8px 0 16px;
+  border-bottom: 2px solid var(--card-border-color, var(--jenkins-border-color, #d0d7de));
+}
+
+.mfvm-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -2px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--mfvm-radius) var(--mfvm-radius) 0 0;
+  color: var(--text-color, inherit);
+  font-size: var(--font-size-sm, .875rem);
+  text-decoration: none;
+}
+
+.mfvm-view-tab:hover {
+  background: var(--table-body-background, var(--background, transparent));
+  text-decoration: none;
+}
+
+.mfvm-view-tab.is-active {
+  border-color: var(--card-border-color, var(--jenkins-border-color, #d0d7de));
+  background: var(--card-background, var(--background, transparent));
+  border-bottom-color: var(--card-background, var(--background, transparent));
+  color: var(--link-color, var(--accent-color, #06c));
+  font-weight: var(--font-bold-weight, 600);
+}
+
+.mfvm-view-tab-count {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--pre-background, rgba(128, 128, 128, .12));
+  color: var(--text-color-secondary, #57606a);
+  font-size: var(--font-size-xs, .75rem);
+  text-align: center;
+}
+
+.mfvm-view-tab--new {
+  margin-left: auto;
+  color: var(--link-color, var(--accent-color, #06c));
+}
+
+/* A <select> in the copy form should match the text inputs. */
+.mfvm-form-row select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border, var(--jenkins-border-color, #d0d7de));
+  border-radius: 4px;
+  background: var(--input-color, var(--background, #fff));
+  color: var(--text-color, inherit);
+  font-family: inherit;
+  font-size: var(--font-size-sm, .875rem);
+}
+
+.mfvm-form-row select:focus-visible {
+  outline: 2px solid var(--focus-input-border, var(--accent-color, #0b6));
+  outline-offset: 1px;
+}
+
 .mfvm-sort-indicator {
   color: var(--text-color-secondary, #57606a);
   margin-left: 4px;

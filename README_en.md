@@ -21,7 +21,7 @@ version. From the management page you can then:
 - **View** the raw content of any historical version
 - **Duplicate** a managed file (current content or any historical version) into a new file, with a new id, name and description
 - **Rollback** to any prior version (creates a new version, never mutates history)
-- **Group** managed files under user-defined categories and filter the list by group
+- **Group** managed files under user-defined categories and switch the list via view tabs
 
 The plugin is intentionally non-destructive: history is append-only, and `metadata.xml` is
 human-readable XML.
@@ -72,14 +72,17 @@ The form asks for:
 | New file ID | Required and unique; letters, digits, `.`, `_`, `-` only. Suggested as `<sourceId>-copy` (auto-suffixed `-2`, `-3`, ... on collision) |
 | New file name | Display name, suggested as `<source name> (copy)` |
 | Description | Optional comment |
+| Group | Group for the new file, defaulting to the source file's group; pick another one or `(no group)` to leave it unassigned |
 
 - The copy keeps the source file's concrete Config type and `providerId`, so Config File Provider's
   edit page keeps working.
-- The new file inherits the source file's group.
+- The new file defaults to the source file's group, but the form lets you change it or leave the
+  copy unassigned.
 - `GlobalConfigFiles.save()` fires `SaveableListener`, so the plugin records a `CREATE` version for
   the new file automatically — the audit trail stays intact.
-- Duplicate/invalid IDs, a missing source file or missing version content re-render the form with an
-  error and the entered values, without creating a partial file.
+- Duplicate/invalid IDs, an unknown group, a missing source file or missing version content
+  re-render the form with an error and the entered values, without creating a partial file. The
+  group is validated **before** the file is created, so a copy is never left half-configured.
 
 ### Rollback (two-stage confirmation)
 
@@ -90,17 +93,21 @@ audit trail stays intact.
 
 ### Groups
 
-User-defined labels (id + display name + description). Files can be assigned to one group. The
-list view supports:
+User-defined labels (id + display name + description). Files can be assigned to one group. Groups
+are surfaced as a **view tab bar** (Jenkins-views style) above the list: an `All` tab plus one tab
+per group, each showing its file count. Clicking a tab switches the view instantly — no dropdown +
+Apply. The current search term and sort order are preserved in the tab URL.
 
-- Search by name
-- Filter by group
+The list view supports:
+
+- Search by name (keeps the active group and sort)
+- Switch groups via the view tabs
 - Sort by name / id / version count / latest time
 - Inline group selector (auto-submits on change)
 - Inline delete with confirmation
 
-Group membership is stored in a sidecar JSON file; it is purely metadata and never touches the
-file provider's own storage.
+`+ New Group` on the right of the tab bar jumps to the group form below. Group membership is stored
+in a sidecar JSON file; it is purely metadata and never touches the file provider's own storage.
 
 ### In-place refresh
 
@@ -146,9 +153,9 @@ Hand-rolled JSON parser keeps the dependency footprint flat (no Jackson).
 
 ```
 Manage Jenkins → Managed File Versions
-├── Toolbar
-│   ├── Search name: [________]  Group: [▼]  [Apply]  [Reset]
-│   └── [+ New Managed File]
+├── [+ New Managed File]
+├── Group view tabs: [All (n)] [Production (3)] ... [+ New Group]
+├── Toolbar: Search name [________] [Apply] [Reset]
 ├── Managed Files (n)
 │   └── table: Name | ID | Group | Versions | Description | Latest Time | Actions
 └── Groups
@@ -305,8 +312,9 @@ mvn hpi:run
   `ConfigProvider.newConfig(String, String, String, String)`: its default implementation calls
   `newConfig(String)`, which throws `AbstractMethodError` for providers that do not override it —
   Config File Provider's own `doAddConfig` guards this with `Util.isOverridden`. The save fires
-  `SaveableListener` (producing a `CREATE` version automatically) and the copy inherits the source
-  file's group.
+  `SaveableListener` (producing a `CREATE` version automatically). The copy's group comes from the
+  form field `newGroupId` — defaulting to the source group but freely changeable — and the group is
+  validated before `save()` so a copy is never left half-configured.
 
 ---
 
