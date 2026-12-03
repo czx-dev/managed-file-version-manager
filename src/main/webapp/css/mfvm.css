@@ -333,9 +333,29 @@
   color: var(--table-body-foreground, var(--text-color, inherit));
 }
 
-.mfvm-diff-table th:first-child,
-.mfvm-diff-table td:first-child {
-  border-right: 1px solid var(--card-border-color, var(--jenkins-border-color, #d0d7de));
+/* Marker column is separate from content so "+/-/~" never shifts or eats
+   into the original line's indentation. */
+.mfvm-diff-table th.diff-marker-th,
+.mfvm-diff-table td.diff-marker {
+  width: 28px;
+  min-width: 28px;
+  padding: 3px 4px;
+  text-align: center;
+  white-space: pre;
+  user-select: none;
+}
+
+.mfvm-diff-table td.diff-content {
+  padding-left: 8px;
+  padding-right: 8px;
+  white-space: pre-wrap;
+}
+
+/* Old/new divider is after the OLD CONTENT column (column 2), not the
+   old marker column. */
+.mfvm-diff-table th:nth-child(2),
+.mfvm-diff-table td:nth-child(2) {
+  border-right: 2px solid var(--card-border-color, var(--jenkins-border-color, #d0d7de));
 }
 
 .mfvm-diff-table tr:last-child td {

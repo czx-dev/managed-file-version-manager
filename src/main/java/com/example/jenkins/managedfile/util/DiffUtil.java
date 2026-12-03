@@ -42,29 +42,39 @@ public final class DiffUtil {
     public static List<SideBySideLine> sideBySide(String oldText, String newText) {
         List<DiffLine> diff = diff(oldText, newText);
         List<SideBySideLine> result = new ArrayList<>();
-        
+
         int i = 0;
         while (i < diff.size()) {
             DiffLine line = diff.get(i);
-            
+
             if (line.kind == LineKind.CONTEXT) {
                 result.add(new SideBySideLine(line.text, line.text));
                 i++;
-            } else if (line.kind == LineKind.REMOVE) {
-                // Check if next line is ADD to pair them
-                if (i + 1 < diff.size() && diff.get(i + 1).kind == LineKind.ADD) {
-                    result.add(new SideBySideLine(line.text, diff.get(i + 1).text));
-                    i += 2;
-                } else {
-                    result.add(new SideBySideLine(line.text, null));
-                    i++;
+                continue;
+            }
+
+            // Collect the whole contiguous change block, then pair removed
+            // and added lines by position. Pairing only the first REMOVE/ADD
+            // pair used to misalign multi-line changes (e.g. 2 removed + 3
+            // added produced one pair plus three orphan rows).
+            List<String> removed = new ArrayList<>();
+            List<String> added = new ArrayList<>();
+            while (i < diff.size() && diff.get(i).kind != LineKind.CONTEXT) {
+                DiffLine change = diff.get(i++);
+                if (change.kind == LineKind.REMOVE) {
+                    removed.add(change.text);
+                } else if (change.kind == LineKind.ADD) {
+                    added.add(change.text);
                 }
-            } else if (line.kind == LineKind.ADD) {
-                result.add(new SideBySideLine(null, line.text));
-                i++;
+            }
+            int paired = Math.max(removed.size(), added.size());
+            for (int k = 0; k < paired; k++) {
+                String oldLine = k < removed.size() ? removed.get(k) : null;
+                String newLine = k < added.size() ? added.get(k) : null;
+                result.add(new SideBySideLine(oldLine, newLine));
             }
         }
-        
+
         return result;
     }
 
