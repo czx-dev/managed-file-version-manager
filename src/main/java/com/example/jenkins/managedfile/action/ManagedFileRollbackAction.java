@@ -3,23 +3,21 @@ package com.example.jenkins.managedfile.action;
 import com.example.jenkins.managedfile.model.ManagedFileVersion;
 import com.example.jenkins.managedfile.service.ManagedFileVersionService;
 import com.example.jenkins.managedfile.store.VersionStore;
+import com.example.jenkins.managedfile.util.ConfigCloner;
 import hudson.Extension;
 import hudson.model.Action;
 import hudson.model.ModelObject;
-import org.jenkinsci.lib.configprovider.ConfigProvider;
 import org.jenkinsci.lib.configprovider.model.Config;
 import org.jenkinsci.plugins.configfiles.GlobalConfigFiles;
 import org.kohsuke.stapler.HttpRedirect;
 import org.kohsuke.stapler.HttpResponse;
 import org.kohsuke.stapler.QueryParameter;
-import org.kohsuke.stapler.HttpResponses;
 import org.kohsuke.stapler.Stapler;
 import org.kohsuke.stapler.StaplerRequest2;
 import org.kohsuke.stapler.interceptor.RequirePOST;
 import org.kohsuke.stapler.verb.POST;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 
 /**
  * Two-stage rollback flow:
@@ -101,6 +99,7 @@ public class ManagedFileRollbackAction implements Action, ModelObject {
         String c = ManagedFileVersionService.getInstance().getVersionContent(id, v);
         return c == null ? "" : c;
     }
+
     @Override
     public String getDisplayName() {
         return "Rollback Managed File";
@@ -141,22 +140,13 @@ public class ManagedFileRollbackAction implements Action, ModelObject {
         return new HttpRedirect("../history?id=" + id);
     }
 
+    /**
+     * Return a copy of the current config with the target version's content.
+     * Cloning (instead of mutating final fields by reflection) keeps the
+     * concrete Config class and all provider-specific fields intact, so the
+     * resulting file keeps a valid descriptor.
+     */
     private Config withContent(Config current, String content) throws IOException {
-        if (current instanceof com.example.jenkins.managedfile.model.SimpleConfig) {
-            ConfigProvider provider = ConfigProvider.getByIdOrNull(current.getProviderId());
-            if (provider == null) {
-                throw new IOException("Config provider not found: " + current.getProviderId());
-            }
-            return provider.newConfig(current.id, current.name, current.comment, content);
-        }
-
-        try {
-            Field contentField = Config.class.getDeclaredField("content");
-            contentField.setAccessible(true);
-            contentField.set(current, content);
-            return current;
-        } catch (ReflectiveOperationException e) {
-            throw new IOException("Failed to update managed file content", e);
-        }
+        return ConfigCloner.withContent(current, content);
     }
 }

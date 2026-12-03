@@ -2,10 +2,10 @@ package com.example.jenkins.managedfile.action;
 
 import com.example.jenkins.managedfile.model.Group;
 import com.example.jenkins.managedfile.model.ManagedFileVersion;
-import com.example.jenkins.managedfile.model.SimpleConfig;
 import com.example.jenkins.managedfile.service.ManagedFileVersionService;
 import com.example.jenkins.managedfile.store.GroupStore;
 import com.example.jenkins.managedfile.store.VersionStore;
+import com.example.jenkins.managedfile.util.ConfigCloner;
 import hudson.Extension;
 import hudson.model.ManagementLink;
 import hudson.security.Permission;
@@ -23,9 +23,7 @@ import org.kohsuke.stapler.interceptor.RequirePOST;
 import org.kohsuke.stapler.verb.POST;
 
 import java.io.IOException;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -221,39 +219,18 @@ public class ManagedFileVersionsAction extends ManagementLink {
 
     /**
      * Build a Config of the SAME concrete type as the source, with the new
-     * id / name / comment / content. Providers normally expose a 4-arg
-     * constructor (id, name, comment, content); some also take providerId as
-     * a 5th argument. If neither shape exists, fall back to this plugin's own
-     * {@link SimpleConfig}, which still carries the correct providerId.
+     * id / name / comment / content.
+     *
+     * <p>We clone via XStream instead of guessing a constructor signature:
+     * Config subclasses have very different constructors (some take Boolean
+     * flags and credential-mapping lists), and {@code Config.getProvider()}
+     * resolves the provider from the concrete class. A generic fallback such
+     * as SimpleConfig has no descriptor and makes Config File Provider's
+     * edit page fail with "class ... is missing its descriptor".</p>
      */
     private static Config buildCopy(Config source, String targetId, String name,
                                     String comment, String content) throws IOException {
-        Class<?> type = source.getClass();
-        String providerId = source.getProviderId() == null ? "" : source.getProviderId();
-        for (int arity = 4; arity <= 5; arity++) {
-            try {
-                Class<?>[] signature = new Class<?>[arity];
-                Arrays.fill(signature, String.class);
-                Object[] args = new Object[arity];
-                args[0] = targetId;
-                args[1] = name;
-                args[2] = comment;
-                args[3] = content;
-                if (arity == 5) {
-                    args[4] = providerId;
-                }
-                Constructor<?> ctor = type.getDeclaredConstructor(signature);
-                ctor.setAccessible(true);
-                Config copy = (Config) ctor.newInstance(args);
-                copy.setProviderId(providerId);
-                return copy;
-            } catch (NoSuchMethodException ignore) {
-                // Try the next constructor shape.
-            } catch (ReflectiveOperationException e) {
-                throw new IOException("Cannot instantiate " + type.getName() + ": " + e, e);
-            }
-        }
-        return new SimpleConfig(targetId, name, comment, content, providerId);
+        return ConfigCloner.withIdentity(source, targetId, name, comment, content);
     }
 
     // ---------------- POST: group management ----------------

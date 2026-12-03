@@ -193,7 +193,7 @@ service/    ManagedFileVersionService   ← snapshot diff, decides CREATE / UPDA
 store/      VersionStore                ← disk I/O, per-file locks, sha-256 dedup
 store/      GroupStore                  ← sidecar JSON for groups + assignments
 model/      ManagedFileVersion, Operation, Group, ConfigSnapshot, SimpleConfig
-util/       Sha256Util, DiffUtil        ← tiny helpers, no external deps
+util/       Sha256Util, DiffUtil, ConfigCloner        ← tiny helpers, no external deps
 action/     ManagedFileVersionsAction   ← @Extension, ManagementLink, index page + group POSTs
 action/     ManagedFileHistoryAction    ← per-file history view
 action/     ManagedFileDiffAction       ← side-by-side diff
@@ -309,9 +309,12 @@ mvn hpi:run
   `<l:header>` — it must be a direct child of `<l:layout>` (nesting it inside `<l:main-panel>` means
   it never renders in `mode='header'`) — which avoids a flash of unstyled content.
 - **Duplicating a file**: `doCopyConfig` validates the new id (`VersionStore.validateFileId` plus a
-  uniqueness check), then reflectively invokes the source Config class' 4-/5-arg constructor to build
-  a copy of the same concrete type, falling back to `SimpleConfig` when neither shape exists, and
-  persists it via `GlobalConfigFiles.save()`. We deliberately avoid
+  uniqueness check), then clones the source Config via `ConfigCloner` (an XStream round-trip that
+  keeps the same concrete class and all provider-specific fields, replacing only id/name/comment/
+  content) and persists it via `GlobalConfigFiles.save()`. Cloning is essential: `getProvider()`
+  resolves the provider from the concrete class, so the earlier `SimpleConfig` fallback had no
+  descriptor and broke the edit page; some providers only expose a 6-arg constructor with a Boolean
+  and a List, which constructor-guessing cannot match. We deliberately avoid
   `ConfigProvider.newConfig(String, String, String, String)`: its default implementation calls
   `newConfig(String)`, which throws `AbstractMethodError` for providers that do not override it —
   Config File Provider's own `doAddConfig` guards this with `Util.isOverridden`. The save fires
