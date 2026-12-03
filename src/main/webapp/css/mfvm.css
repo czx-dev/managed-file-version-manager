@@ -125,6 +125,16 @@
   text-decoration: underline;
 }
 
+/* The Name cell is the primary edit entry point. */
+.mfvm-name-link {
+  font-weight: var(--font-bold-weight, 600);
+  text-decoration: none;
+}
+
+.mfvm-name-link:hover {
+  text-decoration: underline;
+}
+
 .mfvm-sort-indicator {
   color: var(--text-color-secondary, #57606a);
   margin-left: 4px;

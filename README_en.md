@@ -156,8 +156,9 @@ Manage Jenkins → Managed File Versions
     └── table: ID | Name | Description | Actions
 ```
 
-Each row in the file table exposes `History`, `Edit` (delegates to Config File Provider), `Copy`,
-`Delete`, and an inline group `<select>`.
+The `Name` cell is itself a link that opens the file directly in Config File Provider's edit page.
+Each row's Actions cell exposes `History`, `Copy`, `Delete`, and an inline group `<select>` — the
+standalone `Edit` button is gone because the name now serves that purpose.
 
 Content views (view version / rollback preview) expose `Copy as new file`; the diff page exposes
 `Save V<n> as a new file` links. The file list and version history also have a `Copy` link per row.

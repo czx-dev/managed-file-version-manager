@@ -57,7 +57,7 @@
             <tbody>
               <j:forEach var="row" items="${it.filteredRows}">
                 <tr>
-                  <td>${row.name}</td>
+                  <td><a href="${rootURL}/configfiles/editConfig?id=${row.id}" class="mfvm-name-link" title="Edit this managed file in Config File Provider">${row.name}</a></td>
                   <td><code>${row.id}</code></td>
                   <td>
                     <j:choose>
@@ -87,7 +87,6 @@
                   </td>
                   <td>
                     <a href="history?id=${row.id}">History</a>
-                    <a href="${rootURL}/configfiles/editConfig?id=${row.id}" style="margin-left: 8px;">Edit</a>
                     <a href="copy?id=${row.id}" style="margin-left: 8px;" title="Create a new managed file from this file's current content">Copy</a>
                     <form method="post" action="deleteConfig" class="mfvm-inline-form" style="margin-left: 8px;"
                           onsubmit="return confirm('Delete managed file ${row.id}? This will also remove it from Config File Provider.');">

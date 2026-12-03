@@ -139,7 +139,7 @@ Manage Jenkins → Managed File Versions
     └── 表格: ID | 名称 | 描述 | 操作
 ```
 
-文件表格每一行提供 `历史记录`、`编辑`（委托给 Config File Provider）、`复制`、`删除` 和行内分组下拉选择器。
+文件表格的「名称」列本身就是链接，点击直接打开 Config File Provider 的编辑页面；Actions 列提供 `历史记录`、`复制`、`删除` 和行内分组下拉选择器（不再单列 `编辑` 按钮）。
 
 版本内容页（查看版本 / 回滚预览）提供 `Copy as new file`，差异对比页提供 `Save V<n> as a new file`；文件列表与版本历史每行也有 `Copy`。这些入口都进入表单填写新文件的 ID、名称与描述。
 
