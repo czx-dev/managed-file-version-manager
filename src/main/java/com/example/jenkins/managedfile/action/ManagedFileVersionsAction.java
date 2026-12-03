@@ -211,7 +211,7 @@ public class ManagedFileVersionsAction extends ManagementLink {
                 }
             }
 
-            return new HttpRedirect("../");
+            return new HttpRedirect(indexPath());
         } catch (IllegalArgumentException | IOException e) {
             LOGGER.log(Level.WARNING, "Failed to copy managed file " + sourceId, e);
             form.setError(e.getMessage() == null ? e.toString() : e.getMessage());
@@ -272,7 +272,7 @@ public class ManagedFileVersionsAction extends ManagementLink {
         } catch (IllegalArgumentException | IllegalStateException e) {
             LOGGER.log(Level.WARNING, "Failed to create group: " + groupId, e);
         }
-        return renderInPlace();
+        return redirectBack(q, groupFilter, sort, dir);
     }
 
     @POST
@@ -288,7 +288,7 @@ public class ManagedFileVersionsAction extends ManagementLink {
         if (groupId != null && groupId.equals(groupFilter)) {
             groupFilter = null;
         }
-        return renderInPlace();
+        return redirectBack(q, groupFilter, sort, dir);
     }
 
     @POST
@@ -304,7 +304,7 @@ public class ManagedFileVersionsAction extends ManagementLink {
         } catch (IllegalArgumentException e) {
             LOGGER.log(Level.WARNING, "Failed to assign " + fileId + " -> " + groupId, e);
         }
-        return renderInPlace();
+        return redirectBack(q, groupFilter, sort, dir);
     }
 
     /**
@@ -327,29 +327,36 @@ public class ManagedFileVersionsAction extends ManagementLink {
                 LOGGER.log(Level.WARNING, "Failed to delete config " + fileId, e);
             }
         }
-        return renderInPlace();
+        return redirectBack(q, groupFilter, sort, dir);
     }
 
+    /**
+     * Root-relative URL of the management page. An absolute path (rather
+     * than a relative "../") matters: right after a POST the browser is
+     * sitting on /manage/managed-file-versions/assign, so a relative
+     * redirect would resolve against that endpoint instead of the list.
+     */
+    private static String indexPath() {
+        StaplerRequest2 req = org.kohsuke.stapler.Stapler.getCurrentRequest2();
+        String ctx = req == null ? "" : req.getContextPath();
+        return (ctx == null ? "" : ctx) + "/manage/managed-file-versions/";
+    }
+
+    /**
+     * Redirect back to the list page, preserving search / group / sort state.
+     * We deliberately do NOT forward the view in place: a forward leaves the
+     * browser's address bar on the POST endpoint (e.g. /assign), so any
+     * query-only link on the page (?group=..., ?sort=...) is sent as a GET to
+     * that POST-only URL and gets rejected by Jenkins' crumb/POST guard.
+     */
     private static HttpResponse redirectBack(String q, String group, String sort, String dir) {
-        StringBuilder url = new StringBuilder("../");
+        StringBuilder url = new StringBuilder(indexPath());
         boolean first = true;
         if (q != null && !q.isEmpty()) { url.append(first ? "?" : "&").append("q=").append(encode(q)); first = false; }
         if (group != null && !group.isEmpty()) { url.append(first ? "?" : "&").append("group=").append(encode(group)); first = false; }
         if (sort != null && !sort.isEmpty()) { url.append(first ? "?" : "&").append("sort=").append(encode(sort)); first = false; }
         if (dir != null && !dir.isEmpty()) { url.append(first ? "?" : "&").append("dir=").append(encode(dir)); }
         return new HttpRedirect(url.toString());
-    }
-
-    /**
-     * Re-render the current Jelly view in place. Used for "create" and
-     * "assign" actions where bouncing the user through a redirect is just
-     * noise - the data already changed, and a same-request render keeps the
-     * scroll position, URL and selected filter intact.
-     */
-    private static HttpResponse renderInPlace() {
-        return HttpResponses.forwardToView(
-                org.kohsuke.stapler.Stapler.getCurrentRequest().findAncestorObject(ManagedFileVersionsAction.class),
-                "index.jelly");
     }
 
     private static String encode(String s) {

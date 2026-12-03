@@ -89,9 +89,9 @@
 
 tab 栏右侧的 `+ New Group` 可跳到下方分组管理表单。分组信息存储在独立的 JSON 文件中，不影响文件提供者自身的存储结构。
 
-### 页面原地刷新
+### 写操作后重定向回列表页
 
-所有写操作（创建分组、删除分组、分配文件、删除文件）均采用原地渲染管理页面，而非跳转重定向——滚动位置、筛选条件、排序方式和 URL 均保持不变。删除操作仍会在浏览器端弹出确认框，防止误触 F5 导致重复提交。
+所有写操作（创建分组、删除分组、分配文件、删除文件）执行后都会重定向回列表页，并把搜索词、分组、排序参数带回 URL。这里**不能**用 `forwardToView` 原地渲染：forward 会让浏览器地址栏停在 POST 端点（如 `/assign`），页面上纯查询串的链接（`?group=...`、`?sort=...`）会被浏览器当成对 `/assign` 的 GET，从而被 Jenkins 的 POST 保护拦截。重定向也顺带避免了 F5 重复提交表单；删除操作仍在浏览器端弹出确认框。
 
 ---
 
@@ -257,7 +257,7 @@ mvn hpi:run
 - **回滚快照同步**：`ManagedFileRollbackAction` 在 `GlobalConfigFiles.save` **之后**调用 `recordRollback`，确保快照映射与新内容保持一致。另一种做法（先写版本，然后由 SaveableListener 触发 `UPDATE`）已被明确避免。
 - **无外部差异库**：`DiffUtil` 是自主实现的 Myers LCS 算法，适用于小规模托管文件。对于数兆字节的大型配置文件，建议切换到 `java-diff-utils`。
 - **手写 JSON**：`GroupStore` 手动解析和序列化 `groups.json`，保持依赖最小化。JSON 结构刻意保持简单，任何超出标准格式的内容都会被拒绝。
-- **原地渲染**：`ManagedFileVersionsAction.renderInPlace()` 使用 `HttpResponses.forwardToView` 重新渲染同一视图，避免 302 重定向，从而保持滚动位置和表单状态——但这也意味着 F5 会重复提交表单，因此删除按钮添加了浏览器 `confirm()` 保护。
+- **写操作重定向**：`ManagedFileVersionsAction.redirectBack()` 用根相对绝对路径（`<contextPath>/manage/managed-file-versions/`）重定向回列表页，并保留 `q/group/sort/dir`。早期版本用 `forwardToView` 原地渲染，会让地址栏停在 POST 端点，导致 tab / 排序这类纯 `?` 查询链接被当成对 POST 端点的 GET 而遭拦截，现已弃用；重定向也顺带消除了 F5 重复提交。
 - **样式**：全部集中在 `webapp/css/mfvm.css`，颜色只取自 Jenkins 主题变量（`--card-background`、`--jenkins-border-color`、`--pre-background`、`--success-color` 等），浅色 / 深色主题自动适配，页面里不再有硬编码色值；差异行的绿 / 红 / 黄用 `color-mix()` 半透明叠加。样式表通过 `<l:header>` 注入 `<head>`——它必须是 `<l:layout>` 的直接子节点，嵌在 `<l:main-panel>` 内时 `mode='header'` 不会渲染它——以此避免样式闪屏。
 - **复制为新文件**：`doCopyConfig` 校验新 ID（格式 + 唯一性）后，用反射调用源 Config 类的 4 / 5 参数构造函数生成同类型副本，找不到构造函数时回退到 `SimpleConfig`，再用 `GlobalConfigFiles.save()` 落盘。这里**不能**用 `ConfigProvider.newConfig(String, String, String, String)`：其默认实现会调用未实现的 `newConfig(String)` 并抛 `AbstractMethodError`（官方 `ConfigFilesManagement.doAddConfig` 也用 `Util.isOverridden` 规避了这一点）。`save()` 触发 `SaveableListener`，自动记录一条 `CREATE` 版本；副本的分组由表单字段 `newGroupId` 决定，默认继承源文件分组，也可改选或不分组（分组在 `save()` 之前校验，避免出现「文件已创建但没分组」的半成品）。
 

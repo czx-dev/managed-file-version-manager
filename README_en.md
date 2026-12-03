@@ -109,11 +109,14 @@ The list view supports:
 `+ New Group` on the right of the tab bar jumps to the group form below. Group membership is stored
 in a sidecar JSON file; it is purely metadata and never touches the file provider's own storage.
 
-### In-place refresh
+### Redirect after writes
 
-All write actions (create group, delete group, assign file, delete file) render the management
-page **in place** rather than redirecting — scroll position, filters, sort and URL all survive.
-Delete actions still prompt for confirmation in the browser to prevent accidental F5 re-submits.
+Every write action (create group, delete group, assign file, delete file) redirects back to the
+list page, carrying the search term, group and sort in the URL. We deliberately do **not** forward
+the view in place: a forward leaves the address bar on the POST endpoint (e.g. `/assign`), so
+query-only links on the page (`?group=...`, `?sort=...`) are sent as a GET to that POST-only URL
+and get blocked by Jenkins' crumb/POST guard. Redirecting also prevents F5 from re-submitting the
+form. Delete actions still prompt for confirmation in the browser.
 
 ---
 
@@ -295,10 +298,10 @@ mvn hpi:run
 - **Hand-rolled JSON**: `GroupStore` parses and serialises `groups.json` by hand to keep the
   dependency surface flat. The schema is intentionally trivial; anything beyond the canonical
   shape is rejected.
-- **In-place rendering**: `ManagedFileVersionsAction.renderInPlace()` uses
-  `HttpResponses.forwardToView` to re-render the same view without a 302. This preserves scroll
-  position and form state — but it does mean F5 re-submits the form, so delete buttons have a
-  browser `confirm()` guard.
+- **Redirect after writes**: `ManagedFileVersionsAction.redirectBack()` returns a 302 to the
+  root-relative list URL (`<contextPath>/manage/managed-file-versions/`) with `q/group/sort/dir`
+  preserved. An earlier `forwardToView` approach left the address bar on the POST endpoint, which
+  made query-only tab/sort links resolve as GETs against `/assign` and get blocked; it is retired.
 - **Styling**: all CSS lives in `webapp/css/mfvm.css` and uses only Jenkins theme variables
   (`--card-background`, `--jenkins-border-color`, `--pre-background`, `--success-color`, ...) rather
   than hard-coded colours, so light and dark themes both work. Added/removed/modified diff rows use
