@@ -1,0 +1,71 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+    <l:layout title="${it.displayName}">
+        <l:main-panel>
+            <h1>${it.displayName}</h1>
+
+            <div style="margin-bottom: 12px;">
+                <a href="${rootURL}/manage/managed-file-versions">← Back to Managed File Versions</a>
+            </div>
+
+            <j:choose>
+                <j:when test="${it.sourceId == null}">
+                    <div class="alert alert-error">Missing or invalid source file id.</div>
+                </j:when>
+                <j:otherwise>
+                    <j:if test="${it.error != ''}">
+                        <div class="alert alert-error"><strong>Could not create the copy:</strong> ${it.error}</div>
+                    </j:if>
+
+                    <h3>Source</h3>
+                    <table class="jenkins-table" style="max-width: 700px;">
+                        <tr><th>File ID</th><td><code class="mfvm-code">${it.sourceId}</code></td></tr>
+                        <tr><th>File name</th><td>${it.sourceName}</td></tr>
+                        <tr><th>Version</th><td>${it.versionLabel}</td></tr>
+                        <tr><th>Provider</th><td><code class="mfvm-code">${it.providerId}</code></td></tr>
+                    </table>
+
+                    <h3>New managed file</h3>
+                    <form method="post" action="copyConfig" class="mfvm-copy-form">
+                        <input type="hidden" name="id" value="${it.sourceId}"/>
+                        <input type="hidden" name="version" value="${it.version}"/>
+
+                        <div class="mfvm-form-row">
+                            <label for="mfvm-new-id">New file ID <span class="mfvm-required">*</span></label>
+                            <input type="text" id="mfvm-new-id" name="newId" value="${it.newId}"
+                                   required="required" placeholder="unique id, e.g. my-config-copy"/>
+                            <small>Must be unique. Only letters, digits, dot, underscore and hyphen are allowed.</small>
+                        </div>
+
+                        <div class="mfvm-form-row">
+                            <label for="mfvm-new-name">New file name</label>
+                            <input type="text" id="mfvm-new-name" name="newName" value="${it.newName}"
+                                   placeholder="display name"/>
+                        </div>
+
+                        <div class="mfvm-form-row">
+                            <label for="mfvm-new-comment">Description</label>
+                            <textarea id="mfvm-new-comment" name="newComment" rows="3"
+                                      placeholder="optional description">${it.newComment}</textarea>
+                        </div>
+
+                        <div class="mfvm-form-actions">
+                            <button type="submit" class="jenkins-button jenkins-button--primary">Create copy</button>
+                            <a href="${rootURL}/manage/managed-file-versions" class="jenkins-button">Cancel</a>
+                        </div>
+                    </form>
+
+                    <details class="mfvm-copy-preview">
+                        <summary>Preview content that will be copied (${it.versionLabel})</summary>
+                        <div class="mfvm-content-panel">
+                            <pre class="mfvm-content"><j:out value="${it.content}"/></pre>
+                        </div>
+                    </details>
+                </j:otherwise>
+            </j:choose>
+        </l:main-panel>
+        <l:header>
+            <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/managed-file-version-manager/css/mfvm.css"/>
+        </l:header>
+    </l:layout>
+</j:jelly>
