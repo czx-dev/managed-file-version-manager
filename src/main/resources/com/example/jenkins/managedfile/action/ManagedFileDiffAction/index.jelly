@@ -21,8 +21,8 @@
                     </div>
 
                     <div class="mfvm-diff-stats">
-                        <span class="added"><strong>+${it.stats.added} additions</strong></span>
-                        <span class="removed"><strong>-${it.stats.removed} deletions</strong></span>
+                        <span class="added"><strong>${it.stats.added} additions</strong></span>
+                        <span class="removed"><strong>${it.stats.removed} deletions</strong></span>
                         <span class="unchanged">${it.stats.unchanged} unchanged</span>
                     </div>
 
